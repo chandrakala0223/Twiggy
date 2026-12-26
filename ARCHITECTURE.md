@@ -4,15 +4,15 @@
 
 ```mermaid
 flowchart LR
-    UI["React + Vite Frontend<br/>(Warm Orange / Coral / Cream UI)"]
+    UI["React + Vite Frontend<br/>(Warm Cream / Deep Plum / Terracotta UI)"]
     EXT["External MCP Clients<br/>(Claude / Cursor / Eval Harness)"]
-    API["FastAPI Backend<br/>backend/main.py"]
+    API["FastAPI Backend<br/>backend/main.py & api/index.py"]
     AUTH["JWT + bcrypt Auth<br/>backend/auth.py"]
     AGENT["Groq Tool-Calling Agent<br/>backend/agent.py"]
     MCP["Official Python MCP Server<br/>FastMCP (/mcp & stdio)"]
     GUARD["Deterministic Guardrails<br/>backend/guardrails.py"]
     SVC["Shared Commerce Services<br/>restaurant / cart / order"]
-    DB[("SQLite Database<br/>twiggy.db")]
+    DB[("Neon PostgreSQL (Prod)<br/>SQLite twiggy.db (Local)")]
     GROQ["Groq LLM API<br/>(GROQ_MODEL)"]
 
     UI -->|"REST + Bearer JWT"| API
@@ -53,6 +53,7 @@ erDiagram
         float lng
         string diet
         text allergens
+        float default_budget
         bool is_eval
         datetime created_at
     }

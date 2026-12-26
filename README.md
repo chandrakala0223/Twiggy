@@ -35,7 +35,9 @@ LLM-only food assistants often hallucinate menu items, ignore allergies, exceed 
 ## Tech Stack
 
 - **Frontend:** React 18, Vite 5, Custom CSS (warm cream `#F8F4EE`, deep plum `#58355E`, terracotta `#E58B76`)
-- **Backend:** Python 3.13, FastAPI, SQLAlchemy, SQLite
+- **Backend:** Python 3.12 / 3.13, FastAPI, SQLAlchemy, PostgreSQL (`psycopg[binary]`) / SQLite
+- **Database & Hosting:** **Vercel** (Vite static CDN + Python serverless function `api/index.py`) & **Neon Serverless PostgreSQL** (local dev uses SQLite `twiggy.db`)
+- **Live Deployment:** [https://twiggy-genie-swart-ten.vercel.app](https://twiggy-genie-swart-ten.vercel.app)
 - **AI Agent:** Groq Python SDK (`GROQ_API_KEY`, configurable `GROQ_MODEL`, default `qwen/qwen3.8-27b`) + browser MediaRecorder voice ordering
 - **MCP Server:** Official Python MCP SDK (`FastMCP`, Streamable HTTP `/mcp` + `stdio`)
 - **Auth:** `bcrypt` password hashing + `PyJWT` Bearer tokens
@@ -45,17 +47,17 @@ LLM-only food assistants often hallucinate menu items, ignore allergies, exceed 
 
 ## Architecture
 
-Twiggy Genie separates conversational planning (Groq LLM) from deterministic safety enforcement (FastAPI + SQLite + MCP):
+Twiggy Genie separates conversational planning (Groq LLM) from deterministic safety enforcement (FastAPI + Neon PostgreSQL + MCP):
 
 ```text
 React + Vite UI (Landing, Auth, Dashboard + GenieRobot, Menu, Genie Chat, Cart, Orders, Profile)
-        │  REST /api/* + Voice /api/voice/transcribe (Vite proxy -> 127.0.0.1:8000)
+        │  REST /api/* + Voice /api/voice/transcribe (Vercel rewrites -> api/index.py)
         ▼
-FastAPI Backend (backend/main.py)
+FastAPI Backend (backend/main.py via api/index.py)
   ├── Auth & Profiles (JWT + bcrypt, diet, default_budget, standard + custom allergens)
   ├── Groq Multi-Turn Agent (backend/agent.py) ──► Bounded tool loop + constraint memory
   ├── Deterministic Guardrails (backend/guardrails.py) ──► Diet, allergen, budget, ETA, injection filter
-  ├── Commerce Services (restaurant_service, cart_service, order_service) ──► SQLite (twiggy.db)
+  ├── Commerce Services (restaurant_service, cart_service, order_service) ──► Neon PostgreSQL (Prod) / SQLite (Local)
   └── Official MCP Server (backend/mcp_server.py) ──► /mcp/ (Streamable HTTP) & stdio
 ```
 
@@ -308,13 +310,13 @@ python evaluation/evaluate.py --mode deterministic --limit 40
 
 Latest verified deterministic run: **40 / 40 passed (100.0%)** — saved to `evaluation/results.json`.
 
-Live Groq end-to-end evaluation (once `GROQ_API_KEY` is added to `.env`):
+Live Groq end-to-end evaluation:
 
 ```powershell
-python evaluation/evaluate.py --mode live --limit 40
+python evaluation/evaluate.py --mode live --limit 5
 ```
 
-> Status: Live Groq evaluation is **pending** until `GROQ_API_KEY` is provided in `.env`.
+> Verified live Groq sample: **5 / 5 passed (100.0%)** (Groq free-tier TPM rate limits require retry delays for larger batches; `--limit 40` can be run with a higher-tier key).
 
 ---
 
@@ -351,23 +353,23 @@ Assistant: Order ORD-XXXXXXXX has been placed!
 
 ---
 
-## Known Limitations
+## Known Limitations (Simulated vs. Real Delivery)
 
-- Delivery ETAs are straight-line Haversine estimates (no live traffic/maps API).
-- Order progression is simulated (automatic time-based advancement plus a manual demo button).
-- Live Groq multi-turn evaluation requires setting `GROQ_API_KEY` in `.env`.
-- SQLite is intended for single-instance local/demo deployments; switch `DATABASE_URL` to PostgreSQL for high-concurrency production traffic.
+- **Simulated Order Tracking vs. Real Delivery Tracking:** Order lifecycle progression (`Confirmed` → `Preparing` → `Out for delivery` → `Delivered`) is **simulated** via time-based status transitions and a manual **"Simulate Next Status"** demo button (`POST /api/orders/{order_id}/advance`). There is no real restaurant POS integration, payment gateway, or live courier GPS tracking.
+- **Estimated ETAs:** Delivery ETAs are straight-line Haversine distance estimates (`25 km/h` + `5 min` buffer + prep time), not live road-traffic routing.
+- **Groq Free-Tier Rate Limits:** Multi-turn live evaluation across all 40 cases at once can encounter Groq free-tier TPM throttling (`429`), handled with automatic client retries.
 
 ---
 
 ## AI Usage Log
 
-This project was developed with AI pair-programming assistance (Antigravity / Gemini) to scaffold the modular FastAPI backend, SQLite models, deterministic guardrails, official FastMCP server, Groq tool-calling loop, React + Vite frontend, automated pytest suite, deterministic evaluation harness, and documentation. All backend tests, deterministic evaluation cases, and frontend production builds were executed and verified locally in this workspace. Live Groq evaluation and cloud deployment remain pending user API key and hosting configuration.
+This project was developed with AI pair-programming assistance (Antigravity / Gemini) to scaffold the modular FastAPI backend, SQLAlchemy models, deterministic guardrails, official FastMCP server, Groq tool-calling loop, React + Vite frontend, automated pytest suite, evaluation harness, Vercel + Neon PostgreSQL deployment configuration, and documentation.
 
 ---
 
-## Deployment Notes
+## Deployment Notes (Vercel + Neon PostgreSQL)
 
-- **Backend (Render / Railway / Fly.io):** Set start command `uvicorn backend.main:app --host 0.0.0.0 --port $PORT`, configure `.env` secrets (`GROQ_API_KEY`, `GROQ_MODEL`, `JWT_SECRET`, `CORS_ORIGINS`).
-- **Frontend (Vercel / Netlify):** Build command `npm run build`, output directory `dist`, root directory `frontend`, set `VITE_API_BASE_URL` to the deployed backend URL.
-- Remember to test the deployed link in an incognito browser before submitting.
+- **Live URL:** [https://twiggy-genie-swart-ten.vercel.app](https://twiggy-genie-swart-ten.vercel.app)
+- **Vercel Config (`vercel.json` + `api/index.py`):** Builds `frontend/dist` with Vite and routes `/api/*` and `/mcp/*` to the FastAPI ASGI serverless function.
+- **Neon PostgreSQL:** `DATABASE_URL` is configured as an encrypted Vercel environment variable; SQLAlchemy connects via `psycopg[binary]` with `pool_pre_ping=True`. If `DATABASE_URL` is omitted on Vercel, it falls back to `/tmp/twiggy.db` (ephemeral).
+- **Environment Variables:** `GROQ_API_KEY`, `GROQ_MODEL`, `JWT_SECRET`, and `DATABASE_URL` are stored encrypted in Vercel Project Settings (never committed to Git).

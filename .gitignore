@@ -16,3 +16,7 @@ frontend/dist/
 Thumbs.db
 *.log
 1797832421911-twiggy_genie_v1/
+
+.vercel
+.env*
+.neon
