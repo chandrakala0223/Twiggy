@@ -61,8 +61,13 @@ def merge_allergens(allergens_list, other_allergens_text: Optional[str] = None) 
     return normalize_allergen_list(combined)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+_db_initialized = False
+
+
+def init_database():
+    global _db_initialized
+    if _db_initialized:
+        return
     Base.metadata.create_all(bind=engine)
     ensure_schema_updates(engine)
     db = SessionLocal()
@@ -70,6 +75,12 @@ async def lifespan(app: FastAPI):
         seed_database(db)
     finally:
         db.close()
+    _db_initialized = True
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_database()
     async with mcp.session_manager.run():
         yield
 

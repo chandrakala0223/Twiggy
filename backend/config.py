@@ -9,13 +9,20 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b").strip() or "qwen/qwen3.8-27b"
 JWT_SECRET = os.getenv("JWT_SECRET", "twiggy-genie-dev-secret-change-in-production").strip()
 JWT_ALGORITHM = "HS256"
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{(BASE_DIR / 'twiggy.db').as_posix()}").strip()
+IS_VERCEL = bool(os.getenv("VERCEL", "").strip())
+_DEFAULT_SQLITE_PATH = "/tmp/twiggy.db" if IS_VERCEL else (BASE_DIR / "twiggy.db").as_posix()
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{_DEFAULT_SQLITE_PATH}").strip()
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 CORS_ORIGINS = [
     origin.strip()
     for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
     if origin.strip()
 ]
+_VERCEL_URL = os.getenv("VERCEL_URL", "").strip()
+if _VERCEL_URL:
+    _vercel_origin = _VERCEL_URL if _VERCEL_URL.startswith("http") else f"https://{_VERCEL_URL}"
+    if _vercel_origin not in CORS_ORIGINS:
+        CORS_ORIGINS.append(_vercel_origin)
 DATA_DIR = BASE_DIR / "data"
 EVAL_API_KEY = os.getenv("EVAL_API_KEY", "").strip()
 MCP_USER_TOKEN = os.getenv("MCP_USER_TOKEN", "").strip()
