@@ -9,7 +9,12 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b").strip() or "qwen/qwen3.8-27b"
 JWT_SECRET = os.getenv("JWT_SECRET", "twiggy-genie-dev-secret-change-in-production").strip()
 JWT_ALGORITHM = "HS256"
-IS_VERCEL = bool(os.getenv("VERCEL", "").strip())
+IS_VERCEL = bool(
+    os.getenv("VERCEL", "").strip()
+    or os.getenv("VERCEL_ENV", "").strip()
+    or os.getenv("VERCEL_URL", "").strip()
+    or not os.access(BASE_DIR, os.W_OK)
+)
 _DEFAULT_SQLITE_PATH = "/tmp/twiggy.db" if IS_VERCEL else (BASE_DIR / "twiggy.db").as_posix()
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{_DEFAULT_SQLITE_PATH}").strip()
 if DATABASE_URL.startswith("postgres://"):
