@@ -12,6 +12,8 @@ JWT_ALGORITHM = "HS256"
 IS_VERCEL = bool(os.getenv("VERCEL", "").strip())
 _DEFAULT_SQLITE_PATH = "/tmp/twiggy.db" if IS_VERCEL else (BASE_DIR / "twiggy.db").as_posix()
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{_DEFAULT_SQLITE_PATH}").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 CORS_ORIGINS = [
     origin.strip()
