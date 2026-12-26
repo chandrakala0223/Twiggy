@@ -16,29 +16,50 @@ LLM-only food assistants often hallucinate menu items, ignore allergies, exceed 
 
 | Feature | Status | Details |
 | --- | --- | --- |
+| Landing Page & Onboarding | Completed & Tested | Hero dining showcase, feature highlights, Sign In / Get Started flows (`LandingPage.jsx`) |
+| Authentication & User Profiles (JWT + bcrypt) | Completed & Tested | Register, login, profile read/update, default budget (₹), standard + custom allergen input, `POST /api/eval/token` |
 | Dataset Seeding (`R001`–`R120`, `D0001`–`D3000`) | Completed & Tested | Auto-seeds SQLite idempotently from `data/*.json` preserving original IDs |
-| Authentication & User Profiles (JWT + bcrypt) | Completed & Tested | Register, login, profile read/update, `POST /api/eval/token`, strict user isolation |
 | Restaurant Search & Filtered Menus | Completed & Tested | Filter by query, city, cuisine, rating, price band, open status, diet, allergens, spice, ETA |
+| Food Item Images & Dashboard | Completed & Tested | 47 curated dish photos in `frontend/public/images/dishes/` with fallback SVG and animated `GenieRobot` assistant |
 | Cart Management | Completed & Tested | Add, update qty, remove, clear, server-side totals, single-restaurant enforcement |
 | Order Preview, Confirmation & Lifecycle | Completed & Tested | `CONF-...` confirmation token bound to cart SHA-256 signature, duplicate prevention, > ₹2,000 double confirm, simulated lifecycle tracking & cancellation |
-| Deterministic Guardrails & ETA | Completed & Tested | Veg/egg/non-veg/Jain checks, alias-aware allergen blocking, conservative unknown-allergen rejection, Haversine ETA (`25 km/h` + `5 min` buffer) |
+| Deterministic Guardrails & ETA | Completed & Tested | Veg/egg/non-veg/Jain checks, alias-aware allergen blocking, conservative unknown-allergen rejection, default budget enforcement, Haversine ETA (`25 km/h` + `5 min` buffer) |
 | Prompt Injection Protection | Completed & Tested | Strips/flags suspicious instructions in restaurant descriptions, wraps tool outputs as untrusted data, blocks autonomous `place_order` |
 | Official Python MCP Server (8 tools) | Completed & Tested | `FastMCP` supporting authenticated Streamable HTTP (`/mcp`) and `stdio` |
-| Groq Multi-Turn AI Agent | Implemented (Live key pending) | Bounded tool-calling loop (`max 8`), persistent multi-turn constraints, confirmation gate, graceful error handling. Requires `GROQ_API_KEY` in `.env` for live calls |
-| React + Vite Frontend | Completed & Built | Warm orange/coral/cream food-ordering UI connected directly to FastAPI |
-| Evaluation Suite (`data/intents.json`, 40 cases) | Deterministic Passed (40/40) | Live Groq evaluation pending `GROQ_API_KEY` configuration |
-| GitHub Public Repo / Cloud Deployment | Pending user action | To be completed by the team during submission |
+| Groq Multi-Turn AI Agent (Text & Voice) | Completed & Tested | Bounded tool-calling loop (`max 8`), persistent multi-turn constraints (budget, diet, allergens, ETA), voice transcription (`/api/voice/transcribe`), confirmation gate |
+| React + Vite Frontend | Completed & Built | Warm cream, deep plum & terracotta food-ordering UI connected to FastAPI |
+| Evaluation Suite (`data/intents.json`, 40 cases) | Deterministic Passed (40/40) | Automated `pytest` (25/25) + deterministic evaluation harness |
 
 ---
 
 ## Tech Stack
 
-- **Frontend:** React 18, Vite 5, Custom CSS (distinct Twiggy Genie emerald, forest teal, pistachio cream & saffron gold theme — deliberately different from Swiggy orange)
+- **Frontend:** React 18, Vite 5, Custom CSS (warm cream `#F8F4EE`, deep plum `#58355E`, terracotta `#E58B76`)
 - **Backend:** Python 3.13, FastAPI, SQLAlchemy, SQLite
-- **AI Agent:** Groq Python SDK (`GROQ_API_KEY`, configurable `GROQ_MODEL`, default `qwen/qwen3.8-27b`)
-- **MCP Server:** Official Python MCP SDK (`FastMCP`, Streamable HTTP `/mcp` + `stdio`) with a live in-app **MCP Hub** inspector tab
+- **AI Agent:** Groq Python SDK (`GROQ_API_KEY`, configurable `GROQ_MODEL`, default `qwen/qwen3.8-27b`) + browser MediaRecorder voice ordering
+- **MCP Server:** Official Python MCP SDK (`FastMCP`, Streamable HTTP `/mcp` + `stdio`)
 - **Auth:** `bcrypt` password hashing + `PyJWT` Bearer tokens
 - **Testing:** `pytest`, FastAPI `TestClient`, `httpx`
+
+---
+
+## Architecture
+
+Twiggy Genie separates conversational planning (Groq LLM) from deterministic safety enforcement (FastAPI + SQLite + MCP):
+
+```text
+React + Vite UI (Landing, Auth, Dashboard + GenieRobot, Menu, Genie Chat, Cart, Orders, Profile)
+        │  REST /api/* + Voice /api/voice/transcribe (Vite proxy -> 127.0.0.1:8000)
+        ▼
+FastAPI Backend (backend/main.py)
+  ├── Auth & Profiles (JWT + bcrypt, diet, default_budget, standard + custom allergens)
+  ├── Groq Multi-Turn Agent (backend/agent.py) ──► Bounded tool loop + constraint memory
+  ├── Deterministic Guardrails (backend/guardrails.py) ──► Diet, allergen, budget, ETA, injection filter
+  ├── Commerce Services (restaurant_service, cart_service, order_service) ──► SQLite (twiggy.db)
+  └── Official MCP Server (backend/mcp_server.py) ──► /mcp/ (Streamable HTTP) & stdio
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design and data flow.
 
 ---
 
@@ -275,7 +296,7 @@ Set `MCP_USER_TOKEN` to a valid JWT from `/api/auth/login` or `/api/eval/token`,
 python -m pytest tests -v
 ```
 
-Latest verified run: **23 passed, 0 failed**.
+Latest verified run: **25 passed, 0 failed**.
 
 ### Evaluation Against `data/intents.json` (40 cases)
 
